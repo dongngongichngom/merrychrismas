@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cây Thông Noel ASCII 3D & 2D - Terminal Edition</title>
+    <!-- Tải Tailwind CSS để bố cục responsive gọn gàng -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font chữ đơn cách (Monospace) sắc nét cho ASCII Art -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-night: #04070d;
+            --panel-bg: rgba(10, 16, 28, 0.82);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-night);
+            color: #e2e8f0;
+            font-family: 'Fira Code', monospace;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Canvas tuyết rơi ở lớp nền sau cùng */
+        #snow-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Hiệu ứng đường quét màn hình CRT cổ điển nhẹ nhàng */
+        .crt-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            pointer-events: none;
+            background:
+                radial-gradient(circle at center, transparent 58%, rgba(0, 0, 0, 0.55) 100%),
+                linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%),
+                linear-gradient(90deg, rgba(255, 0, 0, 0.02), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.02));
+            background-size: 100% 100%, 100% 3px, 6px 100%;
+        }
+
+        /* Sân khấu hiển thị lưới ký tự ASCII */
+        #ascii-stage {
+            margin: 0;
+            padding: 0;
+            font-family: 'Fira Code', monospace;
+            line-height: 1.04;
+            letter-spacing: 0.06em;
+            white-space: pre;
+            text-align: center;
+            display: inline-block;
+            will-change: contents;
+        }
+
+        /* =========================================================
+           BẢNG MÀU PHOSPHOR PHÁT SÁNG CHO CÂY THÔNG, ĐÈN & HỘP QUÀ
+           ========================================================= */
+        .c-star {
+            color: #fef08a;
+            text-shadow: 0 0 8px #facc15, 0 0 18px #eab308, 0 0 30px #ca8a04;
+            font-weight: 700;
+        }
+        .c-leaf-bright {
+            color: #4ade80;
+            text-shadow: 0 0 5px rgba(74, 222, 128, 0.45);
+        }
+        .c-leaf-mid {
+            color: #16a34a;
+            text-shadow: 0 0 3px rgba(22, 163, 74, 0.3);
+        }
+        .c-leaf-dark {
+            color: #14532d;
+        }
+        .c-garland-gold {
+            color: #fde047;
+            text-shadow: 0 0 6px #facc15, 0 0 14px #f59e0b;
+            font-weight: 600;
+        }
+        .c-garland-silver {
+            color: #e2e8f0;
+            text-shadow: 0 0 6px #cbd5e1, 0 0 12px #94a3b8;
+            font-weight: 600;
+        }
+
+        /* 6 Tông màu đèn nháy lung linh (Phosphor Glow) */
+        .c-light-ruby {
+            color: #ff3b5c;
+            text-shadow: 0 0 6px #ff3b5c, 0 0 14px #ef4444, 0 0 22px #b91c1c;
+            font-weight: 700;
+        }
+        .c-light-gold {
+            color: #ffd700;
+            text-shadow: 0 0 6px #ffd700, 0 0 14px #f59e0b, 0 0 22px #d97706;
+            font-weight: 700;
+        }
+        .c-light-cyan {
+            color: #00f0ff;
+            text-shadow: 0 0 6px #00f0ff, 0 0 14px #06b6d4, 0 0 22px #0284c7;
+            font-weight: 700;
+        }
+        .c-light-neonpink {
+            color: #ff66e0;
+            text-shadow: 0 0 6px #ff66e0, 0 0 14px #ec4899, 0 0 22px #be185d;
+            font-weight: 700;
+        }
+        .c-light-orange {
+            color: #ff9f43;
+            text-shadow: 0 0 6px #ff9f43, 0 0 14px #f97316, 0 0 22px #c2410c;
+            font-weight: 700;
+        }
+        .c-light-snow {
+            color: #ffffff;
+            text-shadow: 0 0 6px #ffffff, 0 0 14px #e0f2fe, 0 0 22px #7dd3fc;
+            font-weight: 700;
+        }
+
+        /* Thân cây & Mặt đất tuyết */
+        .c-trunk {
+            color: #a16207;
+            text-shadow: 0 0 4px rgba(161, 98, 7, 0.45);
+        }
+        .c-snow-ground {
+            color: #cbd5e1;
+            text-shadow: 0 0 5px rgba(203, 213, 225, 0.5);
+        }
+        .c-bg-star {
+            color: #fef9c3;
+            text-shadow: 0 0 6px #fde047;
+        }
+        .c-bg-dim {
+            color: #475569;
+        }
+
+        /* Hộp quà & Ruy-băng */
+        .c-gift-red {
+            color: #f43f5e;
+            text-shadow: 0 0 5px rgba(244, 63, 94, 0.55);
+        }
+        .c-gift-blue {
+            color: #38bdf8;
+            text-shadow: 0 0 5px rgba(56, 189, 248, 0.55);
+        }
+        .c-gift-purple {
+            color: #c084fc;
+            text-shadow: 0 0 5px rgba(192, 132, 252, 0.55);
+        }
+        .c-gift-green {
+            color: #34d399;
+            text-shadow: 0 0 5px rgba(52, 211, 153, 0.55);
+        }
+        .c-ribbon-gold {
+            color: #ffd700;
+            text-shadow: 0 0 6px #facc15, 0 0 12px rgba(234, 179, 8, 0.65);
+            font-weight: 700;
+        }
+        .c-ribbon-white {
+            color: #ffffff;
+            text-shadow: 0 0 6px #ffffff, 0 0 12px rgba(255, 255, 255, 0.6);
+            font-weight: 700;
+        }
+        .c-ribbon-red {
+            color: #ff3b5c;
+            text-shadow: 0 0 6px #ff3b5c, 0 0 12px rgba(239, 68, 68, 0.65);
+            font-weight: 700;
+        }
+
+        .c-greeting {
+            color: #f8fafc;
+            text-shadow: 0 0 10px #38bdf8, 0 0 22px #0284c7;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-2 sm:p-4 h-screen w-screen relative">
+    <!-- Canvas tuyết rơi ở lớp nền -->
+    <canvas id="snow-canvas"></canvas>
+
+    <!-- Lớp phủ CRT toàn màn hình -->
+    <div class="crt-overlay"></div>
+
+    <!-- Thanh tiêu đề Terminal -->
+    <header class="w-full max-w-5xl shrink-0 flex items-center justify-between gap-2 bg-slate-900/80 border border-slate-800/90 rounded-xl px-3 sm:px-4 py-2 backdrop-blur-md z-10 shadow-lg">
+        <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-rose-500 inline-block shadow-[0_0_8px_#f43f5e]"></span>
+            <span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-amber-400 inline-block shadow-[0_0_8px_#fbbf24]"></span>
+            <span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-emerald-500 inline-block shadow-[0_0_8px_#10b981]"></span>
+            <span class="ml-1 sm:ml-2 text-xs sm:text-sm font-semibold text-slate-200 tracking-wider">
+                ascii_xmas_tree.sh <span class="text-emerald-400 hidden sm:inline">[84×46 Z-BUFFER]</span>
+            </span>
+        </div>
+        <div class="text-xs text-slate-400 flex items-center gap-2 sm:gap-3">
+            <span id="status-badge" class="px-2.5 py-0.5 rounded-full bg-emerald-950/90 text-emerald-400 border border-emerald-800/60 font-medium">
+                ● ĐANG CHẠY
+            </span>
+        </div>
+    </header>
+
+    <!-- Khu vực sân khấu chính chứa cây thông ASCII (tự động co giãn vừa khít) -->
+    <main class="flex-1 min-h-0 w-full max-w-5xl flex flex-col items-center justify-center my-2 bg-slate-950/75 border border-slate-800/80 rounded-2xl p-2 sm:p-3 shadow-[0_0_50px_rgba(16,185,129,0.08)] relative overflow-hidden z-10 backdrop-blur-[2px]">
+        <!-- Ánh sáng dịu phía sau cây -->
+        <div class="absolute w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute top-4 w-36 h-36 bg-amber-400/10 rounded-full blur-2xl pointer-events-none"></div>
+
+        <!-- Khung đo kích thước để căn chỉnh font-size -->
+        <div id="stage-wrapper" class="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
+            <pre id="ascii-stage" aria-label="Cây thông Noel ASCII động"></pre>
+        </div>
+
+        <!-- Dòng chữ chúc mừng Giáng Sinh -->
+        <div class="shrink-0 pt-1 text-center">
+            <p class="c-greeting text-xs sm:text-base tracking-widest uppercase">
+                ★ MERRY CHRISTMAS &amp; HAPPY NEW YEAR ★
+            </p>
+        </div>
+    </main>
+
+    <!-- Bảng điều khiển tương tác gọn gàng phía dưới -->
+    <footer class="w-full max-w-5xl shrink-0 flex flex-wrap items-center justify-center gap-2 sm:gap-3 bg-slate-900/85 border border-slate-800/90 rounded-xl p-2 sm:p-3 backdrop-blur-md z-10 shadow-lg">
+        <!-- Nút chuyển đổi chế độ 3D / 2D -->
+        <button id="btn-mode" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm transition-all shadow-[0_0_15px_rgba(16,185,129,0.35)] cursor-pointer">
+            <span id="mode-icon">🎄</span>
+            <span id="mode-text">Chế độ: 3D Xoay</span>
+        </button>
+
+        <!-- Nút điều chỉnh tốc độ xoay -->
+        <button id="btn-speed" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-95 text-sky-300 border border-sky-500/40 font-semibold text-xs sm:text-sm transition-all cursor-pointer">
+            <span>⏱️</span>
+            <span id="speed-text">Tốc độ: Chậm</span>
+        </button>
+
+        <!-- Nút Tạm dừng / Tiếp tục -->
+        <button id="btn-pause" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 font-semibold text-xs sm:text-sm transition-all cursor-pointer">
+            <span id="pause-icon">⏸️</span>
+            <span id="pause-text">Tạm dừng</span>
+        </button>
+
+        <!-- Nút Nhạc Noel (Web Audio API) -->
+        <button id="btn-audio" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 text-amber-300 border border-amber-500/40 font-semibold text-xs sm:text-sm transition-all cursor-pointer">
+            <span id="audio-icon">🔇</span>
+            <span id="audio-text">Nhạc Noel: Tắt</span>
+        </button>
+    </footer>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. HIỆU ỨNG TUYẾT RƠI NỀN (CANVAS BACKGROUND)
+         * ============================================================================
+         */
+        const snowCanvas = document.getElementById('snow-canvas');
+        const snowCtx = snowCanvas.getContext('2d');
+        let bgFlakes = [];
+
+        function resizeSnowCanvas() {
+            snowCanvas.width = window.innerWidth;
+            snowCanvas.height = window.innerHeight;
+            const count = Math.min(110, Math.floor((window.innerWidth * window.innerHeight) / 14000));
+            bgFlakes = Array.from({ length: count }, () => ({
+                x: Math.random() * snowCanvas.width,
+                y: Math.random() * snowCanvas.height,
+                r: 0.8 + Math.random() * 2.2,
+                speedY: 0.35 + Math.random() * 0.9,
+                drift: Math.random() * Math.PI * 2,
+                opacity: 0.25 + Math.random() * 0.65
+            }));
+        }
+
+        function drawBackgroundSnow(isPaused) {
+            snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+            for (const f of bgFlakes) {
+                if (!isPaused) {
+                    f.y += f.speedY;
+                    f.drift += 0.015;
+                    f.x += Math.sin(f.drift) * 0.45;
+                    if (f.y > snowCanvas.height + 5) {
+                        f.y = -5;
+                        f.x = Math.random() * snowCanvas.width;
+                    }
+                    if (f.x < -5) f.x = snowCanvas.width + 5;
+                    if (f.x > snowCanvas.width + 5) f.x = -5;
+                }
+                snowCtx.beginPath();
+                snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                snowCtx.fillStyle = `rgba(226, 232, 240, ${f.opacity})`;
+                snowCtx.fill();
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 2. CẤU HÌNH ENGINE RENDER CÂY THÔNG NOEL ASCII (84 CỘT x 46 DÒNG)
+         * ============================================================================
+         */
+        const COLS = 84;
+        const ROWS = 46;
+
+        // Các mức tốc độ xoay 3D (rad/frame ở 60 FPS -> Chậm ≈ 0.25 rad/s)
+        const SPEED_PRESETS = [
+            { label: 'Rất chậm', value: 0.0022 },
+            { label: 'Chậm', value: 0.0042 },
+            { label: 'Vừa', value: 0.0095 }
+        ];
+
+        const state = {
+            mode: '3D',        // '3D' hoặc '2D'
+            isPaused: false,
+            speedIndex: 1,     // Mặc định: Chậm (~0.25 rad/s)
+            angle: 0,
+            time: 0,
+            isPlayingAudio: false
+        };
+
+        // Tham chiếu DOM
+        const stageEl = document.getElementById('ascii-stage');
+        const stageWrapper = document.getElementById('stage-wrapper');
+        const btnMode = document.getElementById('btn-mode');
+        const modeText = document.getElementById('mode-text');
+        const modeIcon = document.getElementById('mode-icon');
+        const btnSpeed = document.getElementById('btn-speed');
+        const speedText = document.getElementById('speed-text');
+        const btnPause = document.getElementById('btn-pause');
+        const pauseText = document.getElementById('pause-text');
+        const pauseIcon = document.getElementById('pause-icon');
+        const btnAudio = document.getElementById('btn-audio');
+        const audioText = document.getElementById('audio-text');
+        const audioIcon = document.getElementById('audio-icon');
+        const statusBadge = document.getElementById('status-badge');
+
+        // Bảng màu đèn nháy lung linh
+        const LIGHT_PALETTE = [
+            'c-light-ruby',
+            'c-light-gold',
+            'c-light-cyan',
+            'c-light-neonpink',
+            'c-light-orange',
+            'c-light-snow'
+        ];
+
+        // Các ngôi sao nhỏ nhấp nháy ở nền lưới ASCII
+        const asciiStars = Array.from({ length: 26 }, () => ({
+            x: Math.floor(Math.random() * COLS),
+            y: Math.floor(Math.random() * (ROWS - 10)),
+            phase: Math.random() * Math.PI * 2,
+            speed: 0.04 + Math.random() * 0.05
+        }));
+
+        /**
+         * ============================================================================
+         * 3. XÂY DỰNG HÌNH HỌC 3D (TÁN LÁ, KIM TUYẾN, ĐÈN NHÁY, THÂN CÂY, HỘP QUÀ)
+         * ============================================================================
+         */
+        const treePoints3D = [];
+
+        // Hàm tạo hộp quà 3D đầy đủ 4 mặt, nắp, dây ruy-băng và nơ trên đỉnh
+        function addGiftBox3D(cx, cz, baseY, w, h, d, boxClass, ribbonClass) {
+            const halfW = w / 2;
+            const halfD = d / 2;
+            const step = 0.55;
+
+            // 4 mặt bên
+            for (let y = baseY - h; y <= baseY; y += 0.6) {
+                const isHoriRibbon = Math.abs(y - (baseY - h / 2)) < 0.45;
+
+                // Mặt trước & sau
+                for (let x = -halfW; x <= halfW; x += step) {
+                    const isVertRibbon = Math.abs(x) < 0.55;
+                    const isRibbon = isVertRibbon || isHoriRibbon;
+                    const ch = isRibbon ? (isVertRibbon && isHoriRibbon ? '+' : (isVertRibbon ? '|' : '=')) : '#';
+                    const cls = isRibbon ? ribbonClass : boxClass;
+
+                    treePoints3D.push({ type: 'gift', x: cx + x, y, z: cz + halfD, char: ch, colorClass: cls });
+                    treePoints3D.push({ type: 'gift', x: cx + x, y, z: cz - halfD, char: ch, colorClass: cls });
+                }
+
+                // Mặt trái & phải
+                for (let z = -halfD; z <= halfD; z += step) {
+                    const isVertRibbon = Math.abs(z) < 0.55;
+                    const isRibbon = isVertRibbon || isHoriRibbon;
+                    const ch = isRibbon ? (isVertRibbon && isHoriRibbon ? '+' : (isVertRibbon ? '|' : '=')) : '#';
+                    const cls = isRibbon ? ribbonClass : boxClass;
+
+                    treePoints3D.push({ type: 'gift', x: cx + halfW, y, z: cz + z, char: ch, colorClass: cls });
+                    treePoints3D.push({ type: 'gift', x: cx - halfW, y, z: cz + z, char: ch, colorClass: cls });
+                }
+            }
+
+            // Mặt nắp hộp
+            const topY = baseY - h;
+            for (let x = -halfW; x <= halfW; x += step) {
+                for (let z = -halfD; z <= halfD; z += step) {
+                    const isRibbon = Math.abs(x) < 0.55 || Math.abs(z) < 0.55;
+                    treePoints3D.push({
+                        type: 'gift',
+                        x: cx + x,
+                        y: topY,
+                        z: cz + z,
+                        char: isRibbon ? '+' : '=',
+                        colorClass: isRibbon ? ribbonClass : boxClass
+                    });
+                }
+            }
+
+            // Nơ xinh trên đỉnh hộp quà
+            const bow = [
+                { dx: 0, dy: -0.65, dz: 0, ch: '✦' },
+                { dx: -0.75, dy: -0.75, dz: 0, ch: '(' },
+                { dx: 0.75, dy: -0.75, dz: 0, ch: ')' },
+                { dx: 0, dy: -0.75, dz: -0.75, ch: '~' },
+                { dx: 0, dy: -0.75, dz: 0.75, ch: '~' }
+            ];
+            for (const b of bow) {
+                treePoints3D.push({
+                    type: 'gift',
+                    x: cx + b.dx,
+                    y: topY + b.dy,
+                    z: cz + b.dz,
+                    char: b.ch,
+                    colorClass: ribbonClass
+                });
+            }
+        }
+
+        function buildTree3DGeometry() {
+            treePoints3D.length = 0;
+
+            const tiers = 5;
+            const treeTopY = 5.5;
+            const treeBottomY = 34.5;
+            const totalHeight = treeBottomY - treeTopY;
+
+            // A. 5 tầng tán lá thông xanh hình nón xếp chồng
+            const leafChars = ['#', '*', '%', '&', '^', '+'];
+            for (let t = 0; t < tiers; t++) {
+                const tierStart = t / tiers;
+                const tierEnd = (t + 1.18) / tiers;
+                const yStart = treeTopY + tierStart * totalHeight;
+                const yEnd = Math.min(treeBottomY, treeTopY + tierEnd * totalHeight);
+
+                for (let y = yStart; y <= yEnd; y += 0.45) {
+                    const localP = (y - yStart) / (yEnd - yStart);
+                    const globalP = (y - treeTopY) / totalHeight;
+                    const maxRadius = (2.0 + globalP * 19.5) * (0.45 + 0.65 * localP);
+
+                    const circumference = Math.max(10, Math.floor(2 * Math.PI * maxRadius * 1.4));
+                    for (let i = 0; i < circumference; i++) {
+                        const theta = (i / circumference) * Math.PI * 2 + y * 0.24;
+                        const branchWave = 1 + 0.11 * Math.sin(theta * 6 + t);
+                        const r = maxRadius * branchWave;
+
+                        treePoints3D.push({
+                            type: 'leaf',
+                            x: r * Math.cos(theta),
+                            y,
+                            z: r * Math.sin(theta),
+                            char: leafChars[(i + Math.floor(y * 3)) % leafChars.length]
+                        });
+                    }
+                }
+            }
+
+            // B. Dây kim tuyến xoắn ốc ánh vàng/bạc (Helical Garland)
+            const spiralSteps = 280;
+            for (let i = 0; i <= spiralSteps; i++) {
+                const p = i / spiralSteps;
+                const y = treeTopY + 1.0 + p * (totalHeight - 1.2);
+                const r = (2.2 + p * 19.8) * 1.05;
+                const theta = p * Math.PI * 9;
+
+                treePoints3D.push({
+                    type: 'garland',
+                    x: r * Math.cos(theta),
+                    y,
+                    z: r * Math.sin(theta),
+                    char: i % 3 === 0 ? '✦' : (i % 2 === 0 ? '~' : '°'),
+                    phase: i * 0.25,
+                    isSilver: i % 4 === 0
+                });
+            }
+
+            // C. Hệ thống đèn nháy lung linh (Fairy Lights - 135 bóng)
+            const fairyChars = ['✦', '✧', '*', '+', '●', '°'];
+            const numFairyLights = 135;
+            for (let i = 0; i < numFairyLights; i++) {
+                const p = 0.05 + (i / numFairyLights) * 0.92;
+                const y = treeTopY + p * totalHeight;
+                const r = (2.1 + p * 19.6) * (0.98 + (i % 3) * 0.04);
+                const theta = i * 2.39996 + (i % 5) * 0.25; // Góc vàng phân bổ đều 360 độ
+
+                treePoints3D.push({
+                    type: 'fairy',
+                    x: r * Math.cos(theta),
+                    y,
+                    z: r * Math.sin(theta),
+                    char: fairyChars[i % fairyChars.length],
+                    colorClass: LIGHT_PALETTE[i % LIGHT_PALETTE.length],
+                    phase: Math.random() * Math.PI * 2,
+                    twinkleSpeed: 0.06 + (i % 5) * 0.025
+                });
+            }
+
+            // D. Quả châu lớn lấp lánh (50 quả)
+            const ornChars = ['●', 'O', '@', 'o'];
+            for (let i = 0; i < 50; i++) {
+                const p = 0.1 + (i / 50) * 0.85;
+                const y = treeTopY + p * totalHeight;
+                const r = (2.2 + p * 19.4) * 1.04;
+                const theta = i * 3.8832;
+
+                treePoints3D.push({
+                    type: 'ornament',
+                    x: r * Math.cos(theta),
+                    y,
+                    z: r * Math.sin(theta),
+                    char: ornChars[i % ornChars.length],
+                    colorClass: LIGHT_PALETTE[(i * 2) % LIGHT_PALETTE.length],
+                    phase: i * 0.7
+                });
+            }
+
+            // E. Thân cây gỗ hình trụ
+            for (let y = treeBottomY + 0.5; y <= treeBottomY + 6.0; y += 0.5) {
+                const trunkR = 2.6;
+                for (let a = 0; a < 22; a++) {
+                    const theta = (a / 22) * Math.PI * 2;
+                    treePoints3D.push({
+                        type: 'trunk',
+                        x: trunkR * Math.cos(theta),
+                        y,
+                        z: trunkR * Math.sin(theta),
+                        char: a % 2 === 0 ? '|' : '#'
+                    });
+                }
+            }
+
+            // F. 5 Hộp quà Giáng Sinh 3D nhiều màu sắc đặt quanh gốc cây
+            const groundY = treeBottomY + 7.2;
+            addGiftBox3D(-9.0,  5.5, groundY, 4.4, 3.2, 4.2, 'c-gift-red',    'c-ribbon-gold');
+            addGiftBox3D( 8.5,  6.0, groundY, 4.0, 2.8, 4.0, 'c-gift-blue',   'c-ribbon-white');
+            addGiftBox3D( 0.5, 10.0, groundY, 3.4, 2.4, 3.4, 'c-gift-purple', 'c-ribbon-gold');
+            addGiftBox3D(-7.2, -7.0, groundY, 4.2, 3.0, 3.8, 'c-gift-green',  'c-ribbon-red');
+            addGiftBox3D( 7.0, -6.5, groundY, 3.8, 2.6, 3.8, 'c-gift-red',    'c-ribbon-white');
+        }
+
+        buildTree3DGeometry();
+
+        /**
+         * ============================================================================
+         * 4. MẪU CÂY THÔNG 2D CỔ ĐIỂN + HỘP QUÀ ĐỐI XỨNG HAI BÊN GỐC CÂY
+         * ============================================================================
+         */
+        const classicTree2D = [
+            "                     .     ✦     .                     ",
+            "                          \\|/                          ",
+            "                         --★--                         ",
+            "                          /|\\                          ",
+            "                           ^                           ",
+            "                          /✦\\                          ",
+            "                         /o.+\\                         ",
+            "                        /✧.@.°\\                        ",
+            "                       /.~✦~✧~.\\                       ",
+            "                      /+.●.*.°.+\\                      ",
+            "                     /___________\\                     ",
+            "                        /✦.@.✧\\                        ",
+            "                       /°.~.~.+\\                       ",
+            "                      /o.✦.*.✧.●\\                      ",
+            "                     /.~.~+~°~.~.\\                     ",
+            "                    /+.@.✦.o.*.✧.+\\                    ",
+            "                   /_______________\\                   ",
+            "                      /✧.*.o.✦\\                        ",
+            "                     /.~°~.~+~.~.\\                     ",
+            "                    /●.✦.@.*.✧.o.°\\                    ",
+            "                   /.~.~+~✦~.~°~.~.\\                   ",
+            "                  /+.o.✧.*.@.✦.●.°.+\\                  ",
+            "                 /___________________\\                 ",
+            "                    /✦.@.°o.*.✧+\\                      ",
+            "                   /.~+~.~✦~.~✧~.~.\\                   ",
+            "                  /o.✧.*.●.✦.@.°.+o.\\                  ",
+            "                 /.~.~°~+~.~✦~.~✧~.~.\\                 ",
+            "                /✦.●.@.✧.*.+.o.°✦.●.✧\\                 ",
+            "               /_______________________\\               ",
+            "            (✦)          |###|          (✧)            ",
+            "          +==|==+        |###|        +==|==+          ",
+            "    (✧)   |##|##|        |###|        |##|##|   (✦)    ",
+            "  +==|==+ |--+--|    ____|###|____    |--+--| +==|==+  ",
+            "  |##|##| |##|##|   |====|###|====|   |##|##| |##|##|  ",
+            "  +==|==+ +==|==+   +=============+   +==|==+ +==|==+  "
+        ];
+
+        /**
+         * ============================================================================
+         * 5. BỘ RENDER KHUNG HÌNH (Z-BUFFER CHÍNH XÁC & TỐI ƯU DOM RUN-LENGTH)
+         * ============================================================================
+         */
+        function escapeHtml(ch) {
+            if (ch === '&') return '&amp;';
+            if (ch === '<') return '&lt;';
+            if (ch === '>') return '&gt;';
+            return ch;
+        }
+
+        // Khởi tạo sẵn bộ đệm lưới để tái sử dụng mỗi khung hình (tránh rác bộ nhớ)
+        const charGrid = Array.from({ length: ROWS }, () => new Array(COLS));
+        const classGrid = Array.from({ length: ROWS }, () => new Array(COLS));
+        const zBuffer = Array.from({ length: ROWS }, () => new Float32Array(COLS));
+
+        function renderFrame() {
+            // 1. Xóa sạch lưới và đặt Z-buffer về âm vô cực
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    charGrid[r][c] = ' ';
+                    classGrid[r][c] = '';
+                    zBuffer[r][c] = -9999;
+                }
+            }
+
+            // 2. Vẽ các ngôi sao nhỏ nhấp nháy ở nền xa (z = -500)
+            for (const s of asciiStars) {
+                const tw = Math.sin(state.time * s.speed + s.phase);
+                if (tw > 0.2) {
+                    charGrid[s.y][s.x] = tw > 0.72 ? '✦' : '·';
+                    classGrid[s.y][s.x] = tw > 0.72 ? 'c-bg-star' : 'c-bg-dim';
+                    zBuffer[s.y][s.x] = -500;
+                }
+            }
+
+            const centerX = Math.floor(COLS / 2);
+
+            if (state.mode === '3D') {
+                // --- CHẾ ĐỘ 3D XOAY VÒNG ---
+                const cosA = Math.cos(state.angle);
+                const sinA = Math.sin(state.angle);
+
+                // Vẽ ngôi sao vàng rực nhấp nháy trên đỉnh cây (y = 1..4)
+                const starPulse = Math.sin(state.time * 0.1) > 0;
+                const starArt = starPulse
+                    ? [
+                        { dx: 0, dy: -2, ch: '|' },
+                        { dx: -2, dy: -1, ch: '\\' }, { dx: 0, dy: -1, ch: '✦' }, { dx: 2, dy: -1, ch: '/' },
+                        { dx: -3, dy: 0, ch: '-' }, { dx: -1, dy: 0, ch: '*' }, { dx: 0, dy: 0, ch: '★' }, { dx: 1, dy: 0, ch: '*' }, { dx: 3, dy: 0, ch: '-' },
+                        { dx: -2, dy: 1, ch: '/' }, { dx: 0, dy: 1, ch: '✦' }, { dx: 2, dy: 1, ch: '\\' }
+                      ]
+                    : [
+                        { dx: 0, dy: -2, ch: '✦' },
+                        { dx: -1, dy: -1, ch: '/' }, { dx: 0, dy: -1, ch: '|' }, { dx: 1, dy: -1, ch: '\\' },
+                        { dx: -2, dy: 0, ch: '<' }, { dx: -1, dy: 0, ch: '*' }, { dx: 0, dy: 0, ch: '@' }, { dx: 1, dy: 0, ch: '*' }, { dx: 2, dy: 0, ch: '>' },
+                        { dx: -1, dy: 1, ch: '\\' }, { dx: 0, dy: 1, ch: '|' }, { dx: 1, dy: 1, ch: '/' }
+                      ];
+
+                for (const s of starArt) {
+                    const px = centerX + s.dx;
+                    const py = 3 + s.dy;
+                    if (px >= 0 && px < COLS && py >= 0 && py < ROWS) {
+                        charGrid[py][px] = s.ch;
+                        classGrid[py][px] = 'c-star';
+                        zBuffer[py][px] = 999;
+                    }
+                }
+
+                // Chiếu phối cảnh 3D từng điểm lên lưới 2D
+                for (let i = 0; i < treePoints3D.length; i++) {
+                    const pt = treePoints3D[i];
+                    const rotX = pt.x * cosA - pt.z * sinA;
+                    const rotZ = pt.x * sinA + pt.z * cosA;
+
+                    // Hệ số phối cảnh an toàn giữ toàn bộ cây & hộp quà trong 84 cột
+                    const perspective = 56 / (56 - rotZ * 0.55);
+                    const screenX = Math.round(centerX + rotX * 1.48 * perspective);
+                    const screenY = Math.round(pt.y);
+
+                    if (screenX >= 0 && screenX < COLS && screenY >= 0 && screenY < ROWS) {
+                        if (rotZ > zBuffer[screenY][screenX]) {
+                            zBuffer[screenY][screenX] = rotZ;
+                            charGrid[screenY][screenX] = pt.char;
+
+                            if (pt.type === 'leaf') {
+                                if (rotZ > 5) classGrid[screenY][screenX] = 'c-leaf-bright';
+                                else if (rotZ > -3) classGrid[screenY][screenX] = 'c-leaf-mid';
+                                else classGrid[screenY][screenX] = 'c-leaf-dark';
+                            } else if (pt.type === 'garland') {
+                                const tw = Math.sin(state.time * 0.12 + pt.phase) > 0;
+                                classGrid[screenY][screenX] = pt.isSilver
+                                    ? (tw ? 'c-light-snow' : 'c-garland-silver')
+                                    : (tw ? 'c-light-gold' : 'c-garland-gold');
+                            } else if (pt.type === 'fairy') {
+                                const wave = Math.sin(state.time * pt.twinkleSpeed + pt.phase);
+                                if (wave > 0.45) {
+                                    classGrid[screenY][screenX] = pt.colorClass;
+                                    charGrid[screenY][screenX] = '✦';
+                                } else if (wave > -0.2) {
+                                    classGrid[screenY][screenX] = pt.colorClass;
+                                    charGrid[screenY][screenX] = pt.char;
+                                } else {
+                                    classGrid[screenY][screenX] = 'c-leaf-bright';
+                                    charGrid[screenY][screenX] = '°';
+                                }
+                            } else if (pt.type === 'ornament') {
+                                const blink = Math.sin(state.time * 0.1 + pt.phase);
+                                if (blink > 0.2) {
+                                    classGrid[screenY][screenX] = pt.colorClass;
+                                    charGrid[screenY][screenX] = '●';
+                                } else if (blink > -0.35) {
+                                    classGrid[screenY][screenX] = pt.colorClass;
+                                    charGrid[screenY][screenX] = pt.char;
+                                } else {
+                                    classGrid[screenY][screenX] = 'c-leaf-mid';
+                                    charGrid[screenY][screenX] = 'o';
+                                }
+                            } else if (pt.type === 'gift') {
+                                classGrid[screenY][screenX] = pt.colorClass;
+                            } else if (pt.type === 'trunk') {
+                                classGrid[screenY][screenX] = 'c-trunk';
+                            }
+                        }
+                    }
+                }
+            } else {
+                // --- CHẾ ĐỘ 2D CỔ ĐIỂN ---
+                const startY = Math.floor((ROWS - classicTree2D.length) / 2);
+                const artWidth = classicTree2D[0].length;
+                const startX = Math.floor((COLS - artWidth) / 2);
+
+                for (let r = 0; r < classicTree2D.length; r++) {
+                    const line = classicTree2D[r];
+                    const py = startY + r;
+                    if (py < 0 || py >= ROWS) continue;
+
+                    for (let c = 0; c < line.length; c++) {
+                        const ch = line[c];
+                        if (ch === ' ') continue;
+                        const px = startX + c;
+                        if (px < 0 || px >= COLS) continue;
+
+                        charGrid[py][px] = ch;
+
+                        if (r <= 3) {
+                            classGrid[py][px] = 'c-star';
+                        } else if (r >= 29) {
+                            // Thân cây & 4 hộp quà đối xứng hai bên gốc
+                            if (c >= 20 && c <= 35) {
+                                classGrid[py][px] = (ch === '_' || ch === '=' || ch === '+') ? 'c-snow-ground' : 'c-trunk';
+                            } else if ('()✦✧|-+='.includes(ch)) {
+                                classGrid[py][px] = c < 27 ? 'c-ribbon-gold' : 'c-ribbon-white';
+                            } else {
+                                if (c < 10) classGrid[py][px] = 'c-gift-blue';
+                                else if (c < 20) classGrid[py][px] = 'c-gift-red';
+                                else if (c < 45) classGrid[py][px] = 'c-gift-purple';
+                                else classGrid[py][px] = 'c-gift-green';
+                            }
+                        } else if (ch === '~') {
+                            classGrid[py][px] = 'c-garland-gold';
+                        } else if ('o@●*✦✧+°'.includes(ch)) {
+                            const seed = r * 7 + c * 13;
+                            const blink = Math.sin(state.time * 0.11 + seed);
+                            if (blink > -0.25) {
+                                classGrid[py][px] = LIGHT_PALETTE[seed % LIGHT_PALETTE.length];
+                                if (blink > 0.65 && ch === 'o') charGrid[py][px] = '●';
+                            } else {
+                                classGrid[py][px] = 'c-leaf-bright';
+                            }
+                        } else if ('/\\_^'.includes(ch)) {
+                            classGrid[py][px] = 'c-leaf-bright';
+                        } else {
+                            classGrid[py][px] = 'c-leaf-mid';
+                        }
+                    }
+                }
+            }
+
+            // 3. Gom nhóm các ký tự liền kề cùng màu (Run-Length Encoding) để render siêu nhanh
+            let html = '';
+            for (let r = 0; r < ROWS; r++) {
+                let currentClass = '';
+                let buffer = '';
+                for (let c = 0; c < COLS; c++) {
+                    const cls = classGrid[r][c];
+                    const ch = escapeHtml(charGrid[r][c]);
+                    if (cls === currentClass) {
+                        buffer += ch;
+                    } else {
+                        if (buffer) {
+                            html += currentClass ? `<span class="${currentClass}">${buffer}</span>` : buffer;
+                        }
+                        currentClass = cls;
+                        buffer = ch;
+                    }
+                }
+                if (buffer) {
+                    html += currentClass ? `<span class="${currentClass}">${buffer}</span>` : buffer;
+                }
+                if (r < ROWS - 1) html += '\n';
+            }
+
+            stageEl.innerHTML = html;
+        }
+
+        /**
+         * ============================================================================
+         * 6. VÒNG LẶP 60 FPS & TỰ ĐỘNG CO GIÃN FONT-SIZE RESPONSIVE
+         * ============================================================================
+         */
+        function adjustResponsiveFontSize() {
+            const availW = stageWrapper.clientWidth;
+            const availH = stageWrapper.clientHeight;
+            if (availW <= 0 || availH <= 0) return;
+
+            // Tỷ lệ ký tự Fira Code (rộng ~ 0.66em gồm letter-spacing, cao ~ 1.05em)
+            const fontByW = availW / (COLS * 0.67);
+            const fontByH = availH / (ROWS * 1.06);
+            const optimal = Math.max(5.5, Math.min(16, fontByW, fontByH));
+            stageEl.style.fontSize = `${optimal.toFixed(2)}px`;
+        }
+
+        function animateLoop() {
+            if (!state.isPaused) {
+                state.time += 1;
+                state.angle += SPEED_PRESETS[state.speedIndex].value;
+            }
+            drawBackgroundSnow(state.isPaused);
+            renderFrame();
+            requestAnimationFrame(animateLoop);
+        }
+
+        /**
+         * ============================================================================
+         * 7. NHẠC NOEL "JINGLE BELLS" TỔNG HỢP BẰNG WEB AUDIO API
+         * ============================================================================
+         */
+        let audioCtx = null;
+        let melodyTimer = null;
+        let noteIdx = 0;
+
+        const NOTES = {
+            E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+            C5: 523.25, D5: 587.33, E5: 659.25, REST: 0
+        };
+
+        const jingleBells = [
+            [NOTES.E5, 220], [NOTES.E5, 220], [NOTES.E5, 440],
+            [NOTES.E5, 220], [NOTES.E5, 220], [NOTES.E5, 440],
+            [NOTES.E5, 220], [NOTES.G4, 220], [NOTES.C5, 320], [NOTES.D5, 140], [NOTES.E5, 720],
+            [NOTES.REST, 120],
+            [NOTES.F4, 220], [NOTES.F4, 220], [NOTES.F4, 320], [NOTES.F4, 140],
+            [NOTES.F4, 220], [NOTES.E5, 220], [NOTES.E5, 220], [NOTES.E5, 120], [NOTES.E5, 120],
+            [NOTES.E5, 220], [NOTES.D5, 220], [NOTES.D5, 220], [NOTES.E5, 220], [NOTES.D5, 420], [NOTES.G4, 440],
+            [NOTES.REST, 150],
+            [NOTES.E5, 220], [NOTES.E5, 220], [NOTES.E5, 440],
+            [NOTES.E5, 220], [NOTES.E5, 220], [NOTES.E5, 440],
+            [NOTES.E5, 220], [NOTES.G4, 220], [NOTES.C5, 320], [NOTES.D5, 140], [NOTES.E5, 720],
+            [NOTES.REST, 120],
+            [NOTES.F4, 220], [NOTES.F4, 220], [NOTES.F4, 320], [NOTES.F4, 140],
+            [NOTES.F4, 220], [NOTES.E5, 220], [NOTES.E5, 220], [NOTES.E5, 120], [NOTES.E5, 120],
+            [NOTES.G4, 220], [NOTES.G4, 220], [NOTES.F4, 220], [NOTES.D5, 220], [NOTES.C5, 780],
+            [NOTES.REST, 380]
+        ];
+
+        function playNextNote() {
+            if (!state.isPlayingAudio) return;
+            const [freq, duration] = jingleBells[noteIdx];
+            noteIdx = (noteIdx + 1) % jingleBells.length;
+
+            if (freq > 0 && audioCtx) {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+                gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.13, audioCtx.currentTime + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (duration / 1000) * 0.94);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration / 1000);
+            }
+            melodyTimer = setTimeout(playNextNote, duration);
+        }
+
+        function toggleAudio() {
+            state.isPlayingAudio = !state.isPlayingAudio;
+            if (state.isPlayingAudio) {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AudioContextClass();
+                }
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                noteIdx = 0;
+                playNextNote();
+                audioIcon.textContent = '🔊';
+                audioText.textContent = 'Nhạc Noel: Bật';
+                btnAudio.classList.add('bg-amber-500/30', 'border-amber-400');
+            } else {
+                clearTimeout(melodyTimer);
+                audioIcon.textContent = '🔇';
+                audioText.textContent = 'Nhạc Noel: Tắt';
+                btnAudio.classList.remove('bg-amber-500/30', 'border-amber-400');
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 8. SỰ KIỆN TƯƠNG TÁC & KHỞI CHẠY
+         * ============================================================================
+         */
+        btnMode.addEventListener('click', () => {
+            if (state.mode === '3D') {
+                state.mode = '2D';
+                modeText.textContent = 'Chế độ: 2D Cổ điển';
+                modeIcon.textContent = '🌲';
+            } else {
+                state.mode = '3D';
+                modeText.textContent = 'Chế độ: 3D Xoay';
+                modeIcon.textContent = '🎄';
+            }
+            renderFrame();
+        });
+
+        btnSpeed.addEventListener('click', () => {
+            state.speedIndex = (state.speedIndex + 1) % SPEED_PRESETS.length;
+            speedText.textContent = `Tốc độ: ${SPEED_PRESETS[state.speedIndex].label}`;
+        });
+
+        btnPause.addEventListener('click', () => {
+            state.isPaused = !state.isPaused;
+            if (state.isPaused) {
+                pauseIcon.textContent = '▶️';
+                pauseText.textContent = 'Tiếp tục';
+                statusBadge.textContent = '⏸ TẠM DỪNG';
+                statusBadge.className = 'px-2.5 py-0.5 rounded-full bg-amber-950/90 text-amber-400 border border-amber-800/60 font-medium';
+            } else {
+                pauseIcon.textContent = '⏸️';
+                pauseText.textContent = 'Tạm dừng';
+                statusBadge.textContent = '● ĐANG CHẠY';
+                statusBadge.className = 'px-2.5 py-0.5 rounded-full bg-emerald-950/90 text-emerald-400 border border-emerald-800/60 font-medium';
+            }
+        });
+
+        btnAudio.addEventListener('click', toggleAudio);
+
+        window.addEventListener('resize', () => {
+            resizeSnowCanvas();
+            adjustResponsiveFontSize();
+        });
+
+        window.addEventListener('load', () => {
+            resizeSnowCanvas();
+            adjustResponsiveFontSize();
+            renderFrame();
+            requestAnimationFrame(animateLoop);
+        });
+    </script>
+</body>
+</html>
